@@ -14,3 +14,8 @@ export type AddEventInput = Omit<NewEvent, 'id'> & { id?: string };
 
 /** Input to {@link EventService.updateEvent}; id selects the row to patch. */
 export type UpdateEventInput = { id: string } & EventPatch;
+
+/** The failure every by-id event lookup returns when the id is unknown. */
+export function eventNotFound(id: string): { ok: false; error: string } {
+  return { ok: false, error: `No event with id "${id}".` };
+}

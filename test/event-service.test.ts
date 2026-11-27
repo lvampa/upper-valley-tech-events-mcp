@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { resetDb, seedOrganizer, seedEvent } from './helpers.ts';
 import { EventRepository } from '@/events/event-repository.ts';
@@ -195,6 +195,17 @@ describe('the authorization gate', () => {
       expect(await rsvps.listEmails('e1')).toEqual([]);
       expect(await rsvps.listEmails('e2')).toEqual(['grace@example.com']);
       expect(await subscribers.listEmails()).toEqual(['ada@example.com']);
+    });
+    it('logs who deleted the event', async () => {
+      // given
+      await seedEvent(env, { id: 'e1', date: '2025-07-16' });
+      await rsvps.add('e1', 'ada@example.com');
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      // when
+      await events.deleteEvent(ORGANIZER, 'e1');
+      // then
+      expect(log).toHaveBeenCalledWith(`${ORGANIZER} deleted event "e1" and its 1 RSVP.`);
+      log.mockRestore();
     });
     it('deletes an event with no RSVPs', async () => {
       await seedEvent(env, { id: 'e1', date: '2025-07-16' });

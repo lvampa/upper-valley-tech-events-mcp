@@ -64,5 +64,6 @@ describe('delete', () => {
     // then
     expect(deleted).toEqual({ rsvpsRemoved: 1 });
     expect(await repo.findById('e1')).toBeNull();
+    expect(await rsvps.listEmails('e1')).toEqual([]);
   });
 });

@@ -1,13 +1,14 @@
 import { type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { type OrganizerService } from '@/events/organizer-service.ts';
-import { callerEmail, respond } from '../tool-helpers.ts';
+import { callerEmail, respond } from './helpers.ts';
 
 /** Tools for the organizers allowlist. */
 export function registerOrganizerTools(server: McpServer, organizers: OrganizerService) {
   server.registerTool(
     'add_organizer',
     {
+      annotations: { destructiveHint: false },
       description: 'Add an email to the organizers allowlist (organizer-only).',
       inputSchema: { email: z.email() },
     },
@@ -16,7 +17,10 @@ export function registerOrganizerTools(server: McpServer, organizers: OrganizerS
 
   server.registerTool(
     'list_organizers',
-    { description: 'List every email on the organizers allowlist, with who added it and when.' },
+    {
+      annotations: { readOnlyHint: true },
+      description: 'List every email on the organizers allowlist, with who added it and when.',
+    },
     async () => respond(await organizers.listOrganizers(callerEmail())),
   );
 

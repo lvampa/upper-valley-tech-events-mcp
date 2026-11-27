@@ -30,8 +30,13 @@ export class SubscriberRepository extends BaseRepository implements SubscriberSt
 /** D1-backed implementation of {@link RsvpStore}. */
 export class RsvpRepository extends BaseRepository implements RsvpStore {
   async add(eventId: string, email: string): Promise<void> {
+    // The event can be deleted between the caller's open-for-RSVP check and this
+    // insert. Guarding here turns that race into a no-op instead of a foreign-key error.
     await this.db
-      .prepare('INSERT OR IGNORE INTO rsvps (event_id, email) VALUES (?, ?)')
+      .prepare(
+        `INSERT OR IGNORE INTO rsvps (event_id, email)
+         SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM events WHERE id = ?1)`,
+      )
       .bind(eventId, email.toLowerCase())
       .run();
   }
@@ -42,5 +47,13 @@ export class RsvpRepository extends BaseRepository implements RsvpStore {
       .bind(eventId)
       .all<{ email: string }>();
     return results.map((row) => row.email);
+  }
+
+  async count(eventId: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS count FROM rsvps WHERE event_id = ?')
+      .bind(eventId)
+      .first<{ count: number }>();
+    return row?.count ?? 0;
   }
 }

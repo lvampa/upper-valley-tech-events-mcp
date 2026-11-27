@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type EventsCache } from '@/cache.ts';
 import { isCalendarDate } from '@/events/date.ts';
 import { type EventService } from '@/events/event-service.ts';
-import { callerEmail, respond } from '../tool-helpers.ts';
+import { callerEmail, respond } from './helpers.ts';
 
 const agendaItemSchema = z.object({
   time: z.string(),
@@ -23,13 +23,17 @@ const isoDate = z
 export function registerEventTools(server: McpServer, events: EventService, cache: EventsCache) {
   server.registerTool(
     'list_events',
-    { description: 'List all events including cancelled ones, for an organizer to inspect.' },
+    {
+      annotations: { readOnlyHint: true },
+      description: 'List all events including cancelled ones, for an organizer to inspect.',
+    },
     async () => respond(await events.listEvents(callerEmail())),
   );
 
   server.registerTool(
     'get_event',
     {
+      annotations: { readOnlyHint: true },
       description: 'Show one event by id, including its status and RSVP count.',
       inputSchema: { id: z.string() },
     },
@@ -39,6 +43,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'add_event',
     {
+      annotations: { destructiveHint: false },
       description: 'Create a new event. If id is omitted it is derived from the date (YYYY-MM-DD).',
       inputSchema: {
         id: z
@@ -78,6 +83,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'cancel_event',
     {
+      annotations: { destructiveHint: false },
       description: 'Mark an event as cancelled by id.',
       inputSchema: { id: z.string() },
     },
@@ -87,6 +93,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'delete_event',
     {
+      annotations: { destructiveHint: true },
       description:
         'Permanently delete an event and its RSVPs by id. RSVPers stay on the mailing list. To keep the record, use cancel_event instead.',
       inputSchema: { id: z.string() },

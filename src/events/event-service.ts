@@ -1,4 +1,4 @@
-import { type EventRecord } from '@/types.ts';
+import { type EventWithStatus } from '@/types.ts';
 import { OrganizerGatedService } from './gated-service.ts';
 import { type EventStore, type OrganizerStore, type RsvpStore } from './stores.ts';
 import {
@@ -6,11 +6,10 @@ import {
   type DataResult,
   type OpResult,
   type UpdateEventInput,
+  eventNotFound,
 } from './results.ts';
 import { slugFromDate } from './date.ts';
 import { countOf } from './text.ts';
-
-type EventWithStatus = EventRecord & { status: string };
 
 /** Organizer-gated event management: list / get / create / patch / cancel / delete. */
 export class EventService extends OrganizerGatedService {
@@ -37,9 +36,8 @@ export class EventService extends OrganizerGatedService {
       email,
       async (): Promise<DataResult<EventWithStatus & { rsvpCount: number }>> => {
         const event = await this.events.findById(id);
-        if (!event) return notFound(id);
-        const rsvpEmails = await this.rsvps.listEmails(id);
-        return { ok: true, data: { ...event, rsvpCount: rsvpEmails.length } };
+        if (!event) return eventNotFound(id);
+        return { ok: true, data: { ...event, rsvpCount: await this.rsvps.count(id) } };
       },
     );
   }
@@ -67,7 +65,7 @@ export class EventService extends OrganizerGatedService {
         return { ok: false, error: 'No fields provided to update.' };
       }
       const updated = await this.events.update(id, patch);
-      if (!updated) return notFound(id);
+      if (!updated) return eventNotFound(id);
       return { ok: true, message: `Updated event "${id}".` };
     });
   }
@@ -75,23 +73,19 @@ export class EventService extends OrganizerGatedService {
   cancelEvent(email: string | null, id: string): Promise<OpResult> {
     return this.gate(email, async (): Promise<OpResult> => {
       const cancelled = await this.events.update(id, { status: 'cancelled' });
-      if (!cancelled) return notFound(id);
+      if (!cancelled) return eventNotFound(id);
       return { ok: true, message: `Cancelled event "${id}".` };
     });
   }
 
   deleteEvent(email: string | null, id: string): Promise<OpResult> {
-    return this.gate(email, async (): Promise<OpResult> => {
+    return this.gate(email, async (actor): Promise<OpResult> => {
       const deleted = await this.events.delete(id);
-      if (!deleted) return notFound(id);
-      return {
-        ok: true,
-        message: `Deleted event "${id}" and its ${countOf(deleted.rsvpsRemoved, 'RSVP')}.`,
-      };
+      if (!deleted) return eventNotFound(id);
+      const what = `event "${id}" and its ${countOf(deleted.rsvpsRemoved, 'RSVP')}`;
+      // Deletes can't be undone, so the Workers logs keep who did each one.
+      console.log(`${actor} deleted ${what}.`);
+      return { ok: true, message: `Deleted ${what}.` };
     });
   }
-}
-
-function notFound(id: string): { ok: false; error: string } {
-  return { ok: false, error: `No event with id "${id}".` };
 }

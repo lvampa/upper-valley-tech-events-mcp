@@ -1,5 +1,5 @@
 import { OrganizerGatedService } from './gated-service.ts';
-import { type OpResult } from './results.ts';
+import { type OpResult, eventNotFound } from './results.ts';
 import {
   type EventStore,
   type OrganizerStore,
@@ -39,7 +39,7 @@ export class AudienceService extends OrganizerGatedService {
   listRsvps(email: string | null, eventId: string): Promise<OpResult> {
     return this.gate(email, async (): Promise<OpResult> => {
       if (!(await this.events.findById(eventId))) {
-        return { ok: false, error: `No event with id "${eventId}".` };
+        return eventNotFound(eventId);
       }
       const emails = await this.rsvps.listEmails(eventId);
       return { ok: true, message: emailListMessage(emails, `RSVP`, ` for "${eventId}"`) };

@@ -18,6 +18,9 @@ export interface EventRecord {
   agenda?: AgendaItem[];
 }
 
+/** An event as organizers see it, including whether it is cancelled. */
+export type EventWithStatus = EventRecord & { status: string };
+
 export interface OrganizerRecord {
   email: string;
   addedBy: string | null;
