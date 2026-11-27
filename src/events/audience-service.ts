@@ -6,6 +6,7 @@ import {
   type RsvpStore,
   type SubscriberStore,
 } from './stores.ts';
+import { countOf } from './text.ts';
 
 /** Organizer-gated access to the people who signed up: mailing-list subscribers and RSVPs. */
 export class AudienceService extends OrganizerGatedService {
@@ -48,7 +49,7 @@ export class AudienceService extends OrganizerGatedService {
 
 /** "2 subscribers:\na@x, b@y", one line so it pastes straight into Gmail's Bcc field. */
 function emailListMessage(emails: string[], noun: string, suffix = ''): string {
-  const counted = `${String(emails.length)} ${noun}${emails.length === 1 ? '' : 's'}${suffix}`;
+  const counted = `${countOf(emails.length, noun)}${suffix}`;
   if (emails.length === 0) return `${counted}.`;
   return `${counted}:\n${emails.join(', ')}`;
 }

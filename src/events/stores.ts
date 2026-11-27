@@ -38,6 +38,8 @@ export interface EventStore {
   add(event: NewEvent): Promise<boolean>;
   /** Patch the provided fields of an event. Returns false if no such event. */
   update(id: string, patch: EventPatch): Promise<boolean>;
+  /** Delete an event and its RSVPs together. Returns null if no such event. */
+  delete(id: string): Promise<{ rsvpsRemoved: number } | null>;
 }
 
 /** Storage contract for the organizer allowlist. */

@@ -26,12 +26,17 @@ Writes are layered **MCP tool → service → repository → D1**:
 
 ### MCP tools
 
+Tools live in `src/mcp/tools/`, one module per area: events, organizers, and audience.
+`src/mcp/mcp.ts` wires them to the services.
+
 | Tool                | Purpose                                            |
 | ------------------- | -------------------------------------------------- |
 | `list_events`       | List all events incl. cancelled.                   |
+| `get_event`         | One event by id, with status and RSVP count.       |
 | `add_event`         | Create an event (id derived from date if omitted). |
 | `update_event`      | Patch fields of an event by id.                    |
 | `cancel_event`      | Set `status = 'cancelled'` by id.                  |
+| `delete_event`      | Delete an event and its RSVPs by id.               |
 | `add_organizer`     | Add an email to the `organizers` allowlist.        |
 | `list_organizers`   | List the allowlist with who added each email.      |
 | `remove_organizer`  | Remove an email; refuses to remove the last one.   |

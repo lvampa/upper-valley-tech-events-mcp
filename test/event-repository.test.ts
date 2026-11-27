@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import { resetDb, seedEvent } from './helpers.ts';
 import { EventRepository } from '@/events/event-repository.ts';
+import { RsvpRepository } from '@/events/audience-repository.ts';
 
 let repo: EventRepository;
 
@@ -46,5 +47,22 @@ describe('update patch building', () => {
     const [rec] = await repo.listPublished();
     expect(rec.title).toBe('Changed');
     expect(rec.location).toBe('Hanover, NH');
+  });
+});
+
+describe('delete', () => {
+  it('given an unknown id, returns null', async () => {
+    expect(await repo.delete('nope')).toBeNull();
+  });
+  it('removes the RSVPs before the event, so the foreign key holds', async () => {
+    // given
+    const rsvps = new RsvpRepository(env.DB);
+    await seedEvent(env, { id: 'e1', date: '2025-07-16' });
+    await rsvps.add('e1', 'ada@example.com');
+    // when
+    const deleted = await repo.delete('e1');
+    // then
+    expect(deleted).toEqual({ rsvpsRemoved: 1 });
+    expect(await repo.findById('e1')).toBeNull();
   });
 });

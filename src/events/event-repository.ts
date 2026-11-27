@@ -89,4 +89,15 @@ export class EventRepository extends BaseRepository implements EventStore {
       .run();
     return result.meta.changes > 0;
   }
+
+  async delete(id: string): Promise<{ rsvpsRemoved: number } | null> {
+    // rsvps references events, so its rows go first. D1 runs a batch as one
+    // transaction, so a failure leaves both tables as they were.
+    const [rsvpResult, eventResult] = await this.db.batch([
+      this.db.prepare('DELETE FROM rsvps WHERE event_id = ?').bind(id),
+      this.db.prepare('DELETE FROM events WHERE id = ?').bind(id),
+    ]);
+    if (eventResult.meta.changes === 0) return null;
+    return { rsvpsRemoved: rsvpResult.meta.changes };
+  }
 }

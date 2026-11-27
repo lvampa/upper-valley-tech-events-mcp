@@ -28,6 +28,15 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   );
 
   server.registerTool(
+    'get_event',
+    {
+      description: 'Show one event by id, including its status and RSVP count.',
+      inputSchema: { id: z.string() },
+    },
+    async ({ id }) => respond(await events.getEvent(callerEmail(), id)),
+  );
+
+  server.registerTool(
     'add_event',
     {
       description: 'Create a new event. If id is omitted it is derived from the date (YYYY-MM-DD).',
@@ -73,5 +82,15 @@ export function registerEventTools(server: McpServer, events: EventService, cach
       inputSchema: { id: z.string() },
     },
     async ({ id }) => respond(await events.cancelEvent(callerEmail(), id), cache),
+  );
+
+  server.registerTool(
+    'delete_event',
+    {
+      description:
+        'Permanently delete an event and its RSVPs by id. RSVPers stay on the mailing list. To keep the record, use cancel_event instead.',
+      inputSchema: { id: z.string() },
+    },
+    async ({ id }) => respond(await events.deleteEvent(callerEmail(), id), cache),
   );
 }

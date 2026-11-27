@@ -5,6 +5,7 @@ import { EventRepository } from '@/events/event-repository.ts';
 import { OrganizerRepository } from '@/events/organizer-repository.ts';
 import { EventService } from '@/events/event-service.ts';
 import { OrganizerService } from '@/events/organizer-service.ts';
+import { RsvpRepository, SubscriberRepository } from '@/events/audience-repository.ts';
 
 const ORGANIZER = 'organizer@example.com';
 const STRANGER = 'stranger@example.com';
@@ -19,13 +20,15 @@ let eventRepo: EventRepository;
 let organizerRepo: OrganizerRepository;
 let events: EventService;
 let organizerService: OrganizerService;
+let rsvps: RsvpRepository;
 
 beforeEach(async () => {
   await resetDb(env);
   await seedOrganizer(env, ORGANIZER);
   organizerRepo = new OrganizerRepository(env.DB);
   eventRepo = new EventRepository(env.DB);
-  events = new EventService(organizerRepo, eventRepo);
+  rsvps = new RsvpRepository(env.DB);
+  events = new EventService(organizerRepo, eventRepo, rsvps);
   organizerService = new OrganizerService(organizerRepo);
 });
 
@@ -147,6 +150,66 @@ describe('the authorization gate', () => {
       await seedEvent(env, { id: 'e1', date: '2025-07-16' });
       expect((await events.listEvents(ORGANIZER)).ok).toBe(true);
       expect((await events.listEvents(STRANGER)).ok).toBe(false);
+    });
+  });
+
+  describe('get_event', () => {
+    it('returns the event with its status and RSVP count', async () => {
+      // given
+      await seedEvent(env, { id: 'e1', date: '2025-07-16', title: 'Talks' });
+      await rsvps.add('e1', 'ada@example.com');
+      await rsvps.add('e1', 'grace@example.com');
+      // when
+      const r = await events.getEvent(ORGANIZER, 'e1');
+      // then
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(r.data).toMatchObject({ id: 'e1', title: 'Talks', status: 'scheduled' });
+        expect(r.data.rsvpCount).toBe(2);
+      }
+    });
+    it('reports not-found for a missing event', async () => {
+      const r = await events.getEvent(ORGANIZER, 'does-not-exist');
+      expect(r).toEqual({ ok: false, error: 'No event with id "does-not-exist".' });
+    });
+    it('is denied for a stranger', async () => {
+      await seedEvent(env, { id: 'e1', date: '2025-07-16' });
+      expect((await events.getEvent(STRANGER, 'e1')).ok).toBe(false);
+    });
+  });
+
+  describe('delete_event', () => {
+    it('deletes the event and its RSVPs, and keeps the mailing list', async () => {
+      // given
+      const subscribers = new SubscriberRepository(env.DB);
+      await seedEvent(env, { id: 'e1', date: '2025-07-16' });
+      await seedEvent(env, { id: 'e2', date: '2025-08-20' });
+      await rsvps.add('e1', 'ada@example.com');
+      await rsvps.add('e2', 'grace@example.com');
+      await subscribers.add('ada@example.com');
+      // when
+      const r = await events.deleteEvent(ORGANIZER, 'e1');
+      // then
+      expect(r).toEqual({ ok: true, message: 'Deleted event "e1" and its 1 RSVP.' });
+      expect(await eventRepo.findById('e1')).toBeNull();
+      expect(await rsvps.listEmails('e1')).toEqual([]);
+      expect(await rsvps.listEmails('e2')).toEqual(['grace@example.com']);
+      expect(await subscribers.listEmails()).toEqual(['ada@example.com']);
+    });
+    it('deletes an event with no RSVPs', async () => {
+      await seedEvent(env, { id: 'e1', date: '2025-07-16' });
+      const r = await events.deleteEvent(ORGANIZER, 'e1');
+      expect(r).toEqual({ ok: true, message: 'Deleted event "e1" and its 0 RSVPs.' });
+    });
+    it('reports not-found for a missing event', async () => {
+      const r = await events.deleteEvent(ORGANIZER, 'does-not-exist');
+      expect(r).toEqual({ ok: false, error: 'No event with id "does-not-exist".' });
+    });
+    it('is denied for a stranger and deletes nothing', async () => {
+      await seedEvent(env, { id: 'e1', date: '2025-07-16' });
+      const r = await events.deleteEvent(STRANGER, 'e1');
+      expect(r.ok).toBe(false);
+      expect(await eventRepo.findById('e1')).not.toBeNull();
     });
   });
 });

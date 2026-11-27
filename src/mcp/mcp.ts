@@ -27,14 +27,18 @@ import { registerOrganizerTools } from './tools/organizers.ts';
 import { registerAudienceTools } from './tools/audience.ts';
 
 /** Build the MCP server for a single request, closing over env + request URL. */
-function createServer(env: Env, requestUrl: string): McpServer {
+export function createServer(env: Env, requestUrl: string): McpServer {
   const server = new McpServer({ name: 'UVT Events', version: '1.0.0' });
 
   const organizers = new OrganizerRepository(env.DB);
   const eventRepo = new EventRepository(env.DB);
   const rsvpRepo = new RsvpRepository(env.DB);
 
-  registerEventTools(server, new EventService(organizers, eventRepo), new EventsCache(requestUrl));
+  registerEventTools(
+    server,
+    new EventService(organizers, eventRepo, rsvpRepo),
+    new EventsCache(requestUrl),
+  );
   registerOrganizerTools(server, new OrganizerService(organizers));
   registerAudienceTools(
     server,
