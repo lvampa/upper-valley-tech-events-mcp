@@ -43,7 +43,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'add_event',
     {
-      annotations: { destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       description: 'Create a new event. If id is omitted it is derived from the date (YYYY-MM-DD).',
       inputSchema: {
         id: z
@@ -65,6 +65,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'update_event',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       description: 'Patch fields of an existing event by id. Only provided fields change.',
       inputSchema: {
         id: z.string(),
@@ -83,7 +84,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'cancel_event',
     {
-      annotations: { destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       description: 'Mark an event as cancelled by id.',
       inputSchema: { id: z.string() },
     },
@@ -93,7 +94,7 @@ export function registerEventTools(server: McpServer, events: EventService, cach
   server.registerTool(
     'delete_event',
     {
-      annotations: { destructiveHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       description:
         'Permanently delete an event and its RSVPs by id. RSVPers stay on the mailing list. To keep the record, use cancel_event instead.',
       inputSchema: { id: z.string() },

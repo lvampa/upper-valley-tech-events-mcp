@@ -8,7 +8,7 @@ export function registerOrganizerTools(server: McpServer, organizers: OrganizerS
   server.registerTool(
     'add_organizer',
     {
-      annotations: { destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       description: 'Add an email to the organizers allowlist (organizer-only).',
       inputSchema: { email: z.email() },
     },
@@ -27,6 +27,7 @@ export function registerOrganizerTools(server: McpServer, organizers: OrganizerS
   server.registerTool(
     'remove_organizer',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       description:
         'Remove an email from the organizers allowlist (organizer-only). The last organizer cannot be removed.',
       inputSchema: { email: z.email() },

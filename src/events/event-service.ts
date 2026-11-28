@@ -82,10 +82,13 @@ export class EventService extends OrganizerGatedService {
     return this.gate(email, async (actor): Promise<OpResult> => {
       const deleted = await this.events.delete(id);
       if (!deleted) return eventNotFound(id);
-      const what = `event "${id}" and its ${countOf(deleted.rsvpsRemoved, 'RSVP')}`;
+      const { rsvpsRemoved } = deleted;
       // Deletes can't be undone, so the Workers logs keep who did each one.
-      console.log(`${actor} deleted ${what}.`);
-      return { ok: true, message: `Deleted ${what}.` };
+      console.log({ action: 'delete_event', actor, eventId: id, rsvpsRemoved });
+      return {
+        ok: true,
+        message: `Deleted event "${id}" and its ${countOf(rsvpsRemoved, 'RSVP')}.`,
+      };
     });
   }
 }

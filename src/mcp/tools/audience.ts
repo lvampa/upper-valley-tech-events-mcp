@@ -18,6 +18,7 @@ export function registerAudienceTools(server: McpServer, audience: AudienceServi
   server.registerTool(
     'remove_subscriber',
     {
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       description: 'Remove an email from the mailing list, e.g. when someone asks to unsubscribe.',
       inputSchema: { email: z.email() },
     },

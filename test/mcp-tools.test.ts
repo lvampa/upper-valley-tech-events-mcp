@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -41,16 +41,26 @@ describe('the MCP server', () => {
     ]);
   });
 
-  it('marks delete_event as the destructive tool and reads as read-only', async () => {
+  it('declares hints on every tool, so clients can confirm the destructive ones', async () => {
     const hints = await withAnonymousClient(async (client) => {
       const { tools } = await client.listTools();
       return Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]));
     });
-    expect(hints.delete_event).toMatchObject({ destructiveHint: true });
-    for (const name of ['list_events', 'get_event', 'list_organizers', 'list_subscribers']) {
-      expect(hints[name]).toMatchObject({ readOnlyHint: true });
-    }
-    expect(hints.list_rsvps).toMatchObject({ readOnlyHint: true });
+    const readOnly = { readOnlyHint: true };
+    expect(hints).toEqual({
+      list_events: readOnly,
+      get_event: readOnly,
+      add_event: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      update_event: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      cancel_event: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      delete_event: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      list_organizers: readOnly,
+      add_organizer: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      remove_organizer: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      list_subscribers: readOnly,
+      remove_subscriber: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      list_rsvps: readOnly,
+    });
   });
 
   it.each(['get_event', 'delete_event'])('runs %s through the organizer gate', async (name) => {
@@ -66,8 +76,14 @@ describe('the MCP server', () => {
 
 describe('respond', () => {
   it('still reports a write as done when the cache purge fails', async () => {
-    const brokenCache = { purge: () => Promise.reject(new Error('cache down')) };
+    // given
+    const purgeError = new Error('cache down');
+    const brokenCache = { purge: () => Promise.reject(purgeError) };
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // when
     const result = await respond({ ok: true, message: 'Deleted event "e1".' }, brokenCache);
+    // then
     expect(result).toEqual({ content: [{ type: 'text', text: 'Deleted event "e1".' }] });
+    expect(logError).toHaveBeenCalledWith(expect.any(String), purgeError);
   });
 });

@@ -204,8 +204,12 @@ describe('the authorization gate', () => {
       // when
       await events.deleteEvent(ORGANIZER, 'e1');
       // then
-      expect(log).toHaveBeenCalledWith(`${ORGANIZER} deleted event "e1" and its 1 RSVP.`);
-      log.mockRestore();
+      expect(log).toHaveBeenCalledWith({
+        action: 'delete_event',
+        actor: ORGANIZER,
+        eventId: 'e1',
+        rsvpsRemoved: 1,
+      });
     });
     it('deletes an event with no RSVPs', async () => {
       await seedEvent(env, { id: 'e1', date: '2025-07-16' });
