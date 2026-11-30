@@ -1,4 +1,4 @@
-import { type EventRecord, type EventRow, type AgendaItem } from '@/types.ts';
+import { type AgendaItem, type EventRecord, type EventRow, type EventWithStatus } from '@/types.ts';
 import { BaseRepository } from './base-repository.ts';
 import { type EventStore, type NewEvent, type EventPatch } from './stores.ts';
 
@@ -23,14 +23,14 @@ export class EventRepository extends BaseRepository implements EventStore {
     return results.map((row) => this.rowToEvent(row));
   }
 
-  async listAll(): Promise<(EventRecord & { status: string })[]> {
+  async listAll(): Promise<EventWithStatus[]> {
     const { results } = await this.db
       .prepare('SELECT * FROM events ORDER BY date DESC')
       .all<EventRow>();
     return results.map((row) => ({ ...this.rowToEvent(row), status: row.status }));
   }
 
-  async findById(id: string): Promise<(EventRecord & { status: string }) | null> {
+  async findById(id: string): Promise<EventWithStatus | null> {
     const row = await this.db
       .prepare('SELECT * FROM events WHERE id = ?')
       .bind(id)
@@ -88,5 +88,16 @@ export class EventRepository extends BaseRepository implements EventStore {
       .bind(...binds, id)
       .run();
     return result.meta.changes > 0;
+  }
+
+  async delete(id: string): Promise<{ rsvpsRemoved: number } | null> {
+    // rsvps references events, so its rows go first. D1 runs a batch as one
+    // transaction, so a failure leaves both tables as they were.
+    const [rsvpResult, eventResult] = await this.db.batch([
+      this.db.prepare('DELETE FROM rsvps WHERE event_id = ?').bind(id),
+      this.db.prepare('DELETE FROM events WHERE id = ?').bind(id),
+    ]);
+    if (eventResult.meta.changes === 0) return null;
+    return { rsvpsRemoved: rsvpResult.meta.changes };
   }
 }

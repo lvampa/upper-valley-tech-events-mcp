@@ -4,8 +4,9 @@ import { type Env } from '@/types.ts';
 import init from '../db/migrations/0001_init.sql?raw';
 import dropAttendees from '../db/migrations/0002_drop_attendees.sql?raw';
 import subscribersRsvps from '../db/migrations/0003_subscribers_rsvps.sql?raw';
+import dropRsvpHref from '../db/migrations/0004_drop_rsvp_href.sql?raw';
 
-const migrations = [init, dropAttendees, subscribersRsvps];
+const migrations = [init, dropAttendees, subscribersRsvps, dropRsvpHref];
 
 export async function resetDb(env: Env): Promise<void> {
   // rsvps references events, so it has to go first.

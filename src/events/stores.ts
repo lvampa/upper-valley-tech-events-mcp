@@ -2,7 +2,12 @@
 // interfaces, not on the concrete D1 repositories, so they can be unit-tested
 // against fakes and the storage layer can change without touching business logic.
 
-import { type AgendaItem, type EventRecord, type OrganizerRecord } from '@/types.ts';
+import {
+  type AgendaItem,
+  type EventRecord,
+  type EventWithStatus,
+  type OrganizerRecord,
+} from '@/types.ts';
 
 /** Fields accepted when creating an event. meta/agenda are stored as JSON strings. */
 export interface NewEvent {
@@ -31,13 +36,15 @@ export interface EventStore {
   /** All non-cancelled events, oldest first (the public read path). */
   listPublished(): Promise<EventRecord[]>;
   /** Every event including cancelled ones, newest first (organizer view). */
-  listAll(): Promise<(EventRecord & { status: string })[]>;
+  listAll(): Promise<EventWithStatus[]>;
   /** One event including its status, or null if no such id. */
-  findById(id: string): Promise<(EventRecord & { status: string }) | null>;
+  findById(id: string): Promise<EventWithStatus | null>;
   /** Insert a new (scheduled) event. Returns false if the id already exists. */
   add(event: NewEvent): Promise<boolean>;
   /** Patch the provided fields of an event. Returns false if no such event. */
   update(id: string, patch: EventPatch): Promise<boolean>;
+  /** Delete an event and its RSVPs together. Returns null if no such event. */
+  delete(id: string): Promise<{ rsvpsRemoved: number } | null>;
 }
 
 /** Storage contract for the organizer allowlist. */
@@ -64,8 +71,10 @@ export interface SubscriberStore {
 
 /** Storage contract for event RSVPs. Emails are stored lower-cased. */
 export interface RsvpStore {
-  /** Record an RSVP (idempotent). */
+  /** Record an RSVP (idempotent). Writes nothing if the event no longer exists. */
   add(eventId: string, email: string): Promise<void>;
   /** Every email that RSVP'd to the event, oldest first. */
   listEmails(eventId: string): Promise<string[]>;
+  /** How many people RSVP'd to the event. */
+  count(eventId: string): Promise<number>;
 }

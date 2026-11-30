@@ -25,5 +25,7 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts'],
+    // Undo vi.spyOn after every test, so a failed assertion can't leak a mock.
+    restoreMocks: true,
   },
 });
